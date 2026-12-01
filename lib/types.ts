@@ -66,6 +66,16 @@ export interface UploadFormData {
 }
 
 export const BRANCHES: Branch[] = ['CSE', 'ECE', 'EEE', 'MECH', 'CIVIL', 'IT', 'Other'];
+
+export const BRANCH_LABELS: Record<Branch, string> = {
+  CSE:   'CSE',
+  ECE:   'ECE',
+  EEE:   'EEE',
+  MECH:  'Mech',
+  CIVIL: 'Civil',
+  IT:    'IT',
+  Other: 'Other',
+};
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'wrong_content', label: 'Wrong / Incorrect content' },
