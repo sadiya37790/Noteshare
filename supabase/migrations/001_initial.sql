@@ -69,6 +69,20 @@ create table if not exists public.reports (
   unique (user_id, note_id)
 );
 
+-- ── Table Privileges (required alongside RLS) ───────────────
+
+grant usage on schema public to anon, authenticated;
+
+grant select on public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
+
+grant select on public.notes to anon, authenticated;
+grant insert, update, delete on public.notes to authenticated;
+
+grant select, insert, delete on public.votes to authenticated;
+grant select, insert, delete on public.bookmarks to authenticated;
+grant select, insert on public.reports to authenticated;
+
 -- ── Row Level Security ────────────────────────────────────────
 
 alter table public.profiles  enable row level security;
