@@ -233,6 +233,47 @@ $$;
 
 grant execute on function public.increment_download_count(uuid) to anon, authenticated;
 
+-- ── RPC: search_note_ids ─────────────────────────────────────
+-- Full-text + substring search across title, subject, unit, description,
+-- and uploaded filenames in file_urls.
+
+create or replace function public.search_note_ids(p_query text)
+returns table (id uuid)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with q as (
+    select
+      trim(p_query) as raw,
+      trim(regexp_replace(p_query, '[_-]+', ' ', 'g')) as normalized
+  )
+  select n.id
+  from public.notes n, q
+  where n.is_hidden = false
+    and (
+      n.fts @@ websearch_to_tsquery('english', q.normalized)
+      or n.title ilike '%' || q.raw || '%'
+      or n.title ilike '%' || q.normalized || '%'
+      or n.subject ilike '%' || q.raw || '%'
+      or n.subject ilike '%' || q.normalized || '%'
+      or coalesce(n.unit, '') ilike '%' || q.raw || '%'
+      or coalesce(n.description, '') ilike '%' || q.raw || '%'
+      or exists (
+        select 1
+        from unnest(n.file_urls) as u(url)
+        cross join lateral (
+          select regexp_replace(u.url, '^.*/', '') as fname
+        ) f
+        where f.fname ilike '%' || q.raw || '%'
+           or replace(replace(f.fname, '_', ' '), '-', ' ') ilike '%' || q.normalized || '%'
+      )
+    );
+$$;
+
+grant execute on function public.search_note_ids(text) to anon, authenticated;
+
 -- ── Storage bucket (run separately in Supabase Dashboard or via CLI) ──
 -- The SQL below documents the intent; actual bucket creation is done via
 -- Dashboard > Storage > New bucket (name: "notes", Public: enabled).

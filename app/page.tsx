@@ -22,6 +22,35 @@ interface HomePageProps {
   }>;
 }
 
+function matchesSearchQuery(note: NoteWithProfile, rawQuery: string): boolean {
+  const qRaw = rawQuery.trim().toLowerCase();
+  const qNorm = qRaw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!qRaw) return true;
+
+  const filenames = (note.file_urls ?? []).map(url => {
+    const last = url.split('/').pop()?.split('?')[0] ?? '';
+    try {
+      return decodeURIComponent(last);
+    } catch {
+      return last;
+    }
+  });
+
+  const fields = [
+    note.title,
+    note.subject,
+    note.unit ?? '',
+    note.description ?? '',
+    ...filenames,
+  ];
+
+  return fields.some(field => {
+    const fRaw = field.toLowerCase();
+    const fNorm = fRaw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return fRaw.includes(qRaw) || fNorm.includes(qNorm);
+  });
+}
+
 async function NotesList({ searchParams }: HomePageProps) {
   const params = await searchParams;
   const supabase = await createClient();
@@ -35,21 +64,32 @@ async function NotesList({ searchParams }: HomePageProps) {
 
   const from = 0;
   const to   = page * PAGE_SIZE - 1;
+  const trimmedQ = q.trim();
+
+  let matchedIds: string[] | null = null;
+  let useJsFallback = false;
+
+  if (trimmedQ) {
+    const { data: rpcIds, error: rpcErr } = await supabase.rpc('search_note_ids', {
+      p_query: trimmedQ,
+    });
+    if (!rpcErr && Array.isArray(rpcIds)) {
+      matchedIds = rpcIds.map((r: { id: string }) => r.id);
+      if (matchedIds.length === 0) {
+        return <EmptyState hasFilters />;
+      }
+    } else {
+      useJsFallback = true;
+    }
+  }
 
   let query = supabase
     .from('notes')
     .select('*, profiles(id, name, avatar_url)')
-    .eq('is_hidden', false)
-    .range(from, to + 1); // fetch one extra to check if more exist
+    .eq('is_hidden', false);
 
-  // Full-text search with fallback to ilike
-  if (q.trim()) {
-    const safeQ = q.replace(/[,()]/g, ' ').trim();
-    if (safeQ) {
-      query = query.or(
-        `fts.wfts.${safeQ},title.ilike.%${safeQ}%,subject.ilike.%${safeQ}%,unit.ilike.%${safeQ}%`
-      );
-    }
+  if (matchedIds) {
+    query = query.in('id', matchedIds);
   }
 
   if (branch)   query = query.eq('branch', branch);
@@ -62,7 +102,9 @@ async function NotesList({ searchParams }: HomePageProps) {
     query = query.order('created_at', { ascending: false });
   }
 
-  const { data, error } = await query;
+  const { data, error } = useJsFallback
+    ? await query.limit(500)
+    : await query.range(from, to + 1); // fetch one extra to check if more exist
 
   if (error) {
     return (
@@ -72,7 +114,10 @@ async function NotesList({ searchParams }: HomePageProps) {
     );
   }
 
-  const notes = (data ?? []) as NoteWithProfile[];
+  const rawNotes = (data ?? []) as NoteWithProfile[];
+  const notes = useJsFallback
+    ? rawNotes.filter(note => matchesSearchQuery(note, trimmedQ))
+    : rawNotes;
   const hasMore = notes.length > page * PAGE_SIZE;
   const displayNotes = notes.slice(0, page * PAGE_SIZE);
   const hasFilters = !!(q || branch || semester || type);

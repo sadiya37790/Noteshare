@@ -13,43 +13,39 @@ function makeStubClient() {
     auth: {
       getUser: async () => ({ data: { user: null }, error: null }),
     },
-    from: (_table: string) => ({
-      select: (_cols?: string) => ({
-        eq: (_col: string, _val: unknown) => ({
-          single: async () => ({ data: null, error: null }),
-          maybeSingle: async () => ({ data: null, error: null }),
-          order: (_col2: string, _opts?: object) => ({
-            range: async (_from: number, _to: number) => ({ data: [], error: null, count: 0 }),
+    from: (_table: string) => {
+      const chain: Record<string, unknown> = {};
+      const terminal = async () => ({ data: [], error: null, count: 0 });
+      Object.assign(chain, {
+        select: () => chain,
+        eq: () => chain,
+        in: () => chain,
+        or: () => chain,
+        ilike: () => chain,
+        textSearch: () => chain,
+        order: () => chain,
+        limit: terminal,
+        range: terminal,
+        single: async () => ({ data: null, error: null }),
+        maybeSingle: async () => ({ data: null, error: null }),
+      });
+      return {
+        ...chain,
+        insert: async (_data: unknown) => ({ data: null, error: null }),
+        delete: () => ({
+          eq: () => ({
+            eq: async () => ({ data: null, error: null }),
           }),
         }),
-        ilike: (_col: string, _val: string) => ({
-          order: (_col2: string, _opts?: object) => ({
-            range: async (_from: number, _to: number) => ({ data: [], error: null, count: 0 }),
-          }),
-        }),
-        textSearch: (_col: string, _val: string) => ({
-          order: (_col2: string, _opts?: object) => ({
-            range: async (_from: number, _to: number) => ({ data: [], error: null, count: 0 }),
-          }),
-        }),
-        order: (_col: string, _opts?: object) => ({
-          range: async (_from: number, _to: number) => ({ data: [], error: null, count: 0 }),
-        }),
-      }),
-      insert: async (_data: unknown) => ({ data: null, error: null }),
-      delete: () => ({
-        eq: (_col: string, _val: unknown) => ({
-          eq: async (_col2: string, _val2: unknown) => ({ data: null, error: null }),
-        }),
-      }),
-    }),
+      };
+    },
     storage: {
       from: (_bucket: string) => ({
         list: async (_path?: string, _opts?: object) => ({ data: [], error: null }),
         remove: async (_paths: string[]) => ({ data: null, error: null }),
       }),
     },
-    rpc: async (_fn: string, _args?: object) => ({ data: null, error: null }),
+    rpc: async (_fn: string, _args?: object) => ({ data: null, error: { message: 'Stub mode' } }),
   };
 }
 
