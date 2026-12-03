@@ -128,9 +128,15 @@ async function NotesList({ searchParams }: HomePageProps) {
 
   return (
     <div className="space-y-6">
+      {trimmedQ && (
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          Highlighting matches for{' '}
+          <span className="font-semibold text-gray-900 dark:text-white">&ldquo;{trimmedQ}&rdquo;</span>
+        </p>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {displayNotes.map(note => (
-          <NoteCard key={note.id} note={note} />
+          <NoteCard key={note.id} note={note} searchQuery={trimmedQ} />
         ))}
       </div>
       {hasMore && <LoadMoreButton currentPage={page} />}

@@ -1,17 +1,82 @@
 import Link from 'next/link';
 import { formatDate, branchColor, cn } from '@/lib/utils';
-import { ThumbsUp, Download, FileText, Image as ImageIcon, BookOpen } from 'lucide-react';
+import { ThumbsUp, Download, FileText, Image as ImageIcon, Paperclip } from 'lucide-react';
 import type { NoteWithProfile } from '@/lib/types';
 
 interface NoteCardProps {
   note: NoteWithProfile;
+  searchQuery?: string;
 }
 
-export function NoteCard({ note }: NoteCardProps) {
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildHighlightRegex(query?: string): RegExp | null {
+  const raw = query?.trim() ?? '';
+  if (!raw) return null;
+
+  const words = raw
+    .split(/[\s_-]+/)
+    .map(w => w.trim())
+    .filter(w => w.length >= 2);
+
+  const terms = Array.from(new Set([raw, ...words])).sort((a, b) => b.length - a.length);
+  if (terms.length === 0) return null;
+
+  return new RegExp(`(${terms.map(escapeRegex).join('|')})`, 'gi');
+}
+
+function HighlightText({ text, regex }: { text: string; regex: RegExp | null }) {
+  if (!regex || !text) return <>{text}</>;
+  const parts = text.split(regex);
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <mark
+            key={i}
+            className="bg-amber-300/90 text-gray-950 dark:bg-amber-400/25 dark:text-amber-200 rounded px-0.5"
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+function extractFilename(url: string): string {
+  const last = url.split('/').pop()?.split('?')[0] ?? '';
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+export function NoteCard({ note, searchQuery }: NoteCardProps) {
   const uploaderName = note.profiles?.name ?? 'Anonymous';
   const uploaderInitial = uploaderName[0]?.toUpperCase() ?? 'A';
   const hasImages = note.file_urls.some(u => /\.(jpg|jpeg|png)$/i.test(u));
-  const hasPdf = note.file_urls.some(u => u.endsWith('.pdf'));
+  const hasPdf = note.file_urls.some(u => u.toLowerCase().includes('.pdf'));
+
+  const regex = buildHighlightRegex(searchQuery);
+  const filenames = (note.file_urls ?? []).map(extractFilename).filter(Boolean);
+  const matchedFilename = regex
+    ? filenames.find(name => {
+        regex.lastIndex = 0;
+        return regex.test(name);
+      })
+    : undefined;
+  const matchedDescription = regex && note.description
+    ? (() => {
+        regex.lastIndex = 0;
+        return regex.test(note.description) ? note.description : undefined;
+      })()
+    : undefined;
 
   return (
     <Link
@@ -47,13 +112,36 @@ export function NoteCard({ note }: NoteCardProps) {
 
       {/* Title */}
       <h3 className="font-semibold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-        {note.title}
+        <HighlightText text={note.title} regex={regex} />
       </h3>
 
       {/* Subject + unit */}
       <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1">
-        {note.subject}{note.unit ? ` · ${note.unit}` : ''}
+        <HighlightText text={note.subject} regex={regex} />
+        {note.unit && (
+          <>
+            {' · '}
+            <HighlightText text={note.unit} regex={regex} />
+          </>
+        )}
       </p>
+
+      {/* Matched description snippet when searching */}
+      {matchedDescription && (
+        <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
+          <HighlightText text={matchedDescription} regex={regex} />
+        </p>
+      )}
+
+      {/* Matched filename pill when searching */}
+      {matchedFilename && (
+        <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800/80 px-2.5 py-1 rounded-lg max-w-full">
+          <Paperclip className="h-3 w-3 shrink-0 text-indigo-500" />
+          <span className="truncate">
+            <HighlightText text={matchedFilename} regex={regex} />
+          </span>
+        </div>
+      )}
 
       {/* Branch / Semester badges */}
       <div className="flex flex-wrap gap-1.5">
