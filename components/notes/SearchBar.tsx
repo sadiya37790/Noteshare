@@ -41,9 +41,9 @@ export function SearchBar() {
           name="q"
           value={value}
           onChange={e => setValue(e.target.value)}
-          placeholder="Search by title, subject, or topic…"
+          placeholder="Search notes, subjects, or topics…"
           aria-label="Search notes by title, subject, or unit"
-          className="w-full pl-12 pr-28 py-3.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent shadow-sm hover:shadow-md transition-all text-sm sm:text-base"
+          className="w-full pl-11 pr-24 py-3.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent shadow-sm hover:shadow-md transition-all text-sm sm:text-base"
         />
         {value && (
           <button

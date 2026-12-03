@@ -12,6 +12,13 @@ export const metadata: Metadata = {
     title: 'Upload Notes – NoteShare',
     description: 'Share your study notes and question papers with engineering students.',
     type: 'website',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'NoteShare' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Upload Notes – NoteShare',
+    description: 'Share your study notes and question papers with engineering students.',
+    images: ['/opengraph-image'],
   },
 };
 

@@ -10,12 +10,14 @@ export const metadata: Metadata = {
     description:
       'Privacy Policy, copyright removal process, Supabase data storage disclosure, and Terms of Use for NoteShare.',
     type: 'website',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'NoteShare' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Privacy Policy & Terms – NoteShare',
     description:
       'Privacy Policy, copyright removal process, and Terms of Use for NoteShare.',
+    images: ['/opengraph-image'],
   },
 };
 
