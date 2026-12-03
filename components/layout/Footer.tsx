@@ -20,6 +20,7 @@ export function Footer() {
           <div className="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
             <Link href="/" className="hover:text-gray-900 dark:hover:text-white transition-colors">Browse</Link>
             <Link href="/notes/upload" className="hover:text-gray-900 dark:hover:text-white transition-colors">Upload</Link>
+            <Link href="/privacy" className="hover:text-gray-900 dark:hover:text-white transition-colors">Privacy</Link>
             <span>© 2026 NoteShare</span>
           </div>
         </div>
