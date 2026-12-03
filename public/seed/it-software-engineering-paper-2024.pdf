@@ -1,0 +1,42 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj
+4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj
+6 0 obj << /Length 1098 >> stream
+0.29 0.27 0.90 rg
+40 735 532 70 re f
+1 1 1 rg
+BT /F2 18 Tf 56 778 Td (Software Engineering University Paper 2024) Tj ET
+BT /F1 11 Tf 56 756 Td (Previous Year Question Paper) Tj ET
+0.94 0.95 0.98 rg
+40 704 532 24 re f
+0.20 0.24 0.33 rg
+BT /F2 10 Tf 56 712 Td (IT | Semester 6 | Software Engineering | Full Syllabus | 2024) Tj ET
+0.24 0.22 0.75 rg
+BT /F2 13 Tf 48 674 Td (Part A - Process & Estimation) Tj ET
+0.15 0.18 0.24 rg
+BT /F1 10.5 Tf 56 656 Td (1. Compare Waterfall, Incremental, and Agile Scrum SDLC models.) Tj ET
+BT /F1 10.5 Tf 56 641 Td (2. Estimate effort and duration for a 40 KLOC semi-detached project using Basic COCOMO.) Tj ET
+0.24 0.22 0.75 rg
+BT /F2 13 Tf 48 614 Td (Part B - Design & Testing) Tj ET
+0.15 0.18 0.24 rg
+BT /F1 10.5 Tf 56 596 Td (3. Draw Use-Case and Sequence diagrams for an online exam portal.) Tj ET
+BT /F1 10.5 Tf 56 581 Td (4. Differentiate white-box \(cyclomatic complexity, path testing\) and black-box \(BVA, equivalence\) testing.) Tj ET
+0.45 0.48 0.55 rg
+BT /F1 9 Tf 48 42 Td (NoteShare - Free Engineering Study Notes & Previous Year Question Papers) Tj ET
+endstream endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000321 00000 n 
+0000000396 00000 n 
+trailer << /Size 7 /Root 1 0 R >>
+startxref
+1546
+%%EOF

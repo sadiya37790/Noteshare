@@ -8,6 +8,11 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Upload Notes – NoteShare',
   description: 'Share your study notes and question papers with engineering students.',
+  openGraph: {
+    title: 'Upload Notes – NoteShare',
+    description: 'Share your study notes and question papers with engineering students.',
+    type: 'website',
+  },
 };
 
 export default async function UploadPage() {

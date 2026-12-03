@@ -18,11 +18,32 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const supabase = await createClient();
-  const { data: note } = await supabase.from('notes').select('title, subject').eq('id', id).single();
+  const { data: note } = await supabase
+    .from('notes')
+    .select('title, subject, branch, semester, type, exam_year')
+    .eq('id', id)
+    .single();
   if (!note) return { title: 'Note not found – NoteShare' };
+
+  const typeLabel = note.type === 'paper'
+    ? `Question Paper${note.exam_year ? ` (${note.exam_year})` : ''}`
+    : 'Study Notes';
+  const title = `${note.title} – NoteShare`;
+  const description = `${note.branch} Sem ${note.semester} · ${note.subject} (${typeLabel}) on NoteShare`;
+
   return {
-    title: `${note.title} – NoteShare`,
-    description: `${note.subject} study material shared on NoteShare`,
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: 'article',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   };
 }
 

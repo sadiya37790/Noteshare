@@ -11,7 +11,13 @@ import { BRANCH_LABELS } from '@/lib/types';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Profile – NoteShare',
+  title: 'My Profile – NoteShare',
+  description: 'Manage your uploaded notes and saved bookmarks on NoteShare.',
+  openGraph: {
+    title: 'My Profile – NoteShare',
+    description: 'Manage your uploaded notes and saved bookmarks on NoteShare.',
+    type: 'website',
+  },
 };
 
 interface SearchProps {

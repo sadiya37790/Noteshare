@@ -12,15 +12,31 @@ const inter = Inter({
   display: 'swap',
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : 'https://noteshare-iota.vercel.app');
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: 'NoteShare – Engineering Notes & Question Papers',
   description:
     'Upload, browse, and download exam-preparation notes and question papers shared by engineering students across all branches and semesters.',
   keywords: ['engineering notes', 'question papers', 'exam preparation', 'CSE', 'ECE', 'study material'],
   openGraph: {
     title: 'NoteShare – Engineering Notes & Question Papers',
-    description: 'Your community hub for engineering study material.',
+    description:
+      'Browse and download exam-preparation notes and previous year question papers shared by engineering students.',
+    siteName: 'NoteShare',
+    url: '/',
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'NoteShare – Engineering Notes & Question Papers',
+    description:
+      'Browse and download exam-preparation notes and previous year question papers shared by engineering students.',
   },
 };
 
