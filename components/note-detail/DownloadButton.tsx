@@ -21,7 +21,7 @@ export function DownloadButton({ noteId, fileUrls, title }: DownloadButtonProps)
     try {
       // Increment download count via SECURITY DEFINER RPC (anon-callable)
       const supabase = createClient();
-      await supabase.rpc('increment_download_count', { note_id: noteId });
+      await supabase.rpc('increment_download_count', { p_note_id: noteId });
 
       // Download each file
       for (let i = 0; i < fileUrls.length; i++) {

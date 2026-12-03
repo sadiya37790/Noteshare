@@ -16,7 +16,7 @@ create table if not exists public.profiles (
 
 create table if not exists public.notes (
   id             uuid default gen_random_uuid() primary key,
-  user_id        uuid references auth.users on delete cascade not null,
+  user_id        uuid references public.profiles(id) on delete cascade not null,
   title          text not null,
   description    text,
   branch         text not null check (branch in ('CSE','ECE','EEE','MECH','CIVIL','IT','Other')),
@@ -137,6 +137,15 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Backfill profiles for any users created before this migration ran
+insert into public.profiles (id, name, avatar_url)
+select
+  id,
+  raw_user_meta_data->>'full_name',
+  raw_user_meta_data->>'avatar_url'
+from auth.users
+on conflict (id) do nothing;
 
 -- 2. Keep helpful_count in sync with votes table
 create or replace function public.sync_helpful_count()

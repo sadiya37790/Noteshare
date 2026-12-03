@@ -43,10 +43,13 @@ async function NotesList({ searchParams }: HomePageProps) {
     .range(from, to + 1); // fetch one extra to check if more exist
 
   // Full-text search with fallback to ilike
-  if (q) {
-    query = query.or(
-      `fts.phfts.${q.replace(/\s+/g, ' & ')},title.ilike.%${q}%,subject.ilike.%${q}%,unit.ilike.%${q}%`
-    );
+  if (q.trim()) {
+    const safeQ = q.replace(/[,()]/g, ' ').trim();
+    if (safeQ) {
+      query = query.or(
+        `fts.wfts.${safeQ},title.ilike.%${safeQ}%,subject.ilike.%${safeQ}%,unit.ilike.%${safeQ}%`
+      );
+    }
   }
 
   if (branch)   query = query.eq('branch', branch);
