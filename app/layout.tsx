@@ -40,6 +40,15 @@ export const metadata: Metadata = {
   },
 };
 
+const preconnectOrigin =
+  process.env.NEXT_PUBLIC_SUPABASE_URL &&
+  process.env.NEXT_PUBLIC_SUPABASE_URL.startsWith('https://') &&
+  !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
+    ? process.env.NEXT_PUBLIC_SUPABASE_URL
+    : null;
+
+const themeInitScript = `(function(){try{var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: {
@@ -47,6 +56,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {preconnectOrigin && <link rel="preconnect" href={preconnectOrigin} crossOrigin="anonymous" />}
+      </head>
       <body className={`${inter.variable} font-sans antialiased`}>
         <ThemeProvider>
           <div className="flex min-h-screen flex-col bg-gray-50 dark:bg-gray-950 transition-colors duration-200">

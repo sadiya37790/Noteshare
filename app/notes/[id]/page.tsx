@@ -1,4 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/public';
+import { cookies } from 'next/headers';
+import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Calendar, BookOpen, GraduationCap, Tag, User2, Download, ThumbsUp, FileText } from 'lucide-react';
@@ -11,19 +15,36 @@ import { formatDate } from '@/lib/utils';
 import { BRANCH_LABELS } from '@/lib/types';
 import type { Metadata } from 'next';
 
+const NOTE_DETAIL_COLUMNS =
+  'id, user_id, title, description, branch, semester, subject, unit, type, exam_year, file_urls, helpful_count, download_count, is_hidden, created_at, profiles ( name, avatar_url )';
+
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
+const getCachedPublicNote = unstable_cache(
+  async (id: string) => {
+    const supabase = createPublicClient();
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from('notes')
+      .select(NOTE_DETAIL_COLUMNS)
+      .eq('id', id)
+      .eq('is_hidden', false)
+      .maybeSingle();
+    if (error) return null;
+    return data;
+  },
+  ['public-note-detail'],
+  { revalidate: 30, tags: ['notes'] }
+);
+
+const getPublicNote = cache((id: string) => getCachedPublicNote(id));
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const supabase = await createClient();
-  const { data: note } = await supabase
-    .from('notes')
-    .select('title, subject, branch, semester, type, exam_year')
-    .eq('id', id)
-    .single();
-  if (!note) return { title: 'Note not found – NoteShare' };
+  const note = await getPublicNote(id);
+  if (!note) return { title: 'NoteShare – Engineering Notes & Question Papers' };
 
   const typeLabel = note.type === 'paper'
     ? `Question Paper${note.exam_year ? ` (${note.exam_year})` : ''}`
@@ -49,31 +70,41 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function NoteDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const supabase = await createClient();
 
-  // Get current user (optional)
-  const { data: { user } } = await supabase.auth.getUser();
+  const cookieStore = await cookies();
+  const hasAuthCookie = cookieStore
+    .getAll()
+    .some(c => c.name.startsWith('sb-') && c.name.includes('-auth-token'));
 
-  // Fetch note with uploader profile
-  const { data: note, error } = await supabase
-    .from('notes')
-    .select(`
-      *,
-      profiles ( name, avatar_url )
-    `)
-    .eq('id', id)
-    .single();
+  const [publicNote, authUser] = await Promise.all([
+    getPublicNote(id),
+    hasAuthCookie
+      ? createClient().then(sb => sb.auth.getUser().then(r => r.data.user))
+      : Promise.resolve(null),
+  ]);
 
-  if (error || !note) notFound();
+  let note = publicNote;
+  const user = authUser;
 
-  // If note is hidden, only owner can see it
+  // Fallback for hidden notes viewed by their owner
+  if (!note && user) {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('notes')
+      .select(NOTE_DETAIL_COLUMNS)
+      .eq('id', id)
+      .maybeSingle();
+    note = data;
+  }
+
+  if (!note) notFound();
   if (note.is_hidden && note.user_id !== user?.id) notFound();
 
-  // Fetch user's vote and bookmark status
   let userVoted = false;
   let userBookmarked = false;
 
   if (user) {
+    const supabase = await createClient();
     const [{ data: vote }, { data: bookmark }] = await Promise.all([
       supabase.from('votes').select('user_id').eq('user_id', user.id).eq('note_id', id).maybeSingle(),
       supabase.from('bookmarks').select('user_id').eq('user_id', user.id).eq('note_id', id).maybeSingle(),
@@ -82,8 +113,9 @@ export default async function NoteDetailPage({ params }: PageProps) {
     userBookmarked = !!bookmark;
   }
 
-  const uploaderName = (note.profiles as { name: string; avatar_url: string | null } | null)?.name ?? 'Anonymous';
-  const uploaderAvatar = (note.profiles as { name: string; avatar_url: string | null } | null)?.avatar_url;
+  const profileData = Array.isArray(note.profiles) ? note.profiles[0] : note.profiles;
+  const uploaderName = (profileData as { name?: string | null } | null)?.name ?? 'Anonymous';
+  const uploaderAvatar = (profileData as { avatar_url?: string | null } | null)?.avatar_url;
   const isOwner = user?.id === note.user_id;
   const branchLabel = BRANCH_LABELS[note.branch as keyof typeof BRANCH_LABELS] ?? note.branch;
 

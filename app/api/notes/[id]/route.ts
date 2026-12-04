@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 
 export async function DELETE(
@@ -49,5 +50,8 @@ export async function DELETE(
     return NextResponse.json({ error: deleteErr.message }, { status: 500 });
   }
 
+  revalidateTag('notes', 'max');
+  revalidatePath('/');
+  revalidatePath(`/notes/${id}`);
   return NextResponse.json({ success: true });
 }

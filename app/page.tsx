@@ -1,25 +1,32 @@
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/public';
 import { NoteCard } from '@/components/notes/NoteCard';
 import { NoteCardSkeleton } from '@/components/notes/NoteCardSkeleton';
 import { SearchBar } from '@/components/notes/SearchBar';
 import { FilterPanel } from '@/components/notes/FilterPanel';
 import { EmptyState } from '@/components/notes/EmptyState';
 import { Suspense } from 'react';
+import { unstable_cache } from 'next/cache';
 import { PAGE_SIZE } from '@/lib/types';
 import type { NoteWithProfile } from '@/lib/types';
 import Link from 'next/link';
 import { Upload, Sparkles } from 'lucide-react';
 import { LoadMoreButton } from '@/components/notes/LoadMoreButton';
 
+const NOTE_LIST_COLUMNS =
+  'id, user_id, title, description, branch, semester, subject, unit, type, exam_year, file_urls, helpful_count, download_count, is_hidden, created_at, profiles(id, name, avatar_url)';
+
+interface HomeSearchParams {
+  q?: string;
+  branch?: string;
+  semester?: string;
+  type?: string;
+  sort?: string;
+  page?: string;
+  auth?: string;
+}
+
 interface HomePageProps {
-  searchParams: Promise<{
-    q?: string;
-    branch?: string;
-    semester?: string;
-    type?: string;
-    sort?: string;
-    page?: string;
-  }>;
+  searchParams: Promise<HomeSearchParams>;
 }
 
 function matchesSearchQuery(note: NoteWithProfile, rawQuery: string): boolean {
@@ -51,76 +58,122 @@ function matchesSearchQuery(note: NoteWithProfile, rawQuery: string): boolean {
   });
 }
 
+const getCachedPublicNotes = unstable_cache(
+  async (
+    q: string,
+    branch: string,
+    semester: string,
+    type: string,
+    sort: string,
+    page: number
+  ): Promise<{ notes: NoteWithProfile[]; hasMore: boolean; error: string | null }> => {
+    const supabase = createPublicClient();
+    if (!supabase) {
+      return { notes: [], hasMore: false, error: null };
+    }
+
+    const from = 0;
+    const to = page * PAGE_SIZE - 1;
+    const trimmedQ = q.trim();
+
+    let matchedIds: string[] | null = null;
+    let useJsFallback = false;
+
+    if (trimmedQ) {
+      const { data: rpcIds, error: rpcErr } = await supabase.rpc('search_note_ids', {
+        p_query: trimmedQ,
+      });
+      if (!rpcErr && Array.isArray(rpcIds)) {
+        matchedIds = rpcIds.map((r: { id: string }) => r.id);
+        if (matchedIds.length === 0) {
+          return { notes: [], hasMore: false, error: null };
+        }
+      } else {
+        useJsFallback = true;
+      }
+    }
+
+    let query = supabase
+      .from('notes')
+      .select(NOTE_LIST_COLUMNS)
+      .eq('is_hidden', false);
+
+    if (matchedIds) {
+      query = query.in('id', matchedIds);
+    }
+
+    if (branch)   query = query.eq('branch', branch);
+    if (semester) query = query.eq('semester', parseInt(semester, 10));
+    if (type)     query = query.eq('type', type);
+
+    if (sort === 'helpful') {
+      query = query.order('helpful_count', { ascending: false }).order('created_at', { ascending: false });
+    } else {
+      query = query.order('created_at', { ascending: false });
+    }
+
+    const { data, error } = useJsFallback
+      ? await query.limit(500)
+      : await query.range(from, to + 1);
+
+    if (error) {
+      return { notes: [], hasMore: false, error: error.message };
+    }
+
+    const rawNotes = (data ?? []) as unknown as NoteWithProfile[];
+    const filtered = useJsFallback
+      ? rawNotes.filter(note => matchesSearchQuery(note, trimmedQ))
+      : rawNotes;
+
+    const limit = page * PAGE_SIZE;
+    return {
+      notes: filtered.slice(0, limit),
+      hasMore: filtered.length > limit,
+      error: null,
+    };
+  },
+  ['public-notes-list'],
+  { revalidate: 30, tags: ['notes'] }
+);
+
+async function AuthRequiredBanner({ searchParams }: HomePageProps) {
+  const params = await searchParams;
+  if (!params || !('auth' in params)) return null;
+  return (
+    <div className="bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 px-4 py-2 text-center text-sm text-amber-800 dark:text-amber-200">
+      Please sign in to access that page.
+    </div>
+  );
+}
+
 async function NotesList({ searchParams }: HomePageProps) {
   const params = await searchParams;
-  const supabase = await createClient();
-
   const q        = params.q ?? '';
   const branch   = params.branch ?? '';
   const semester = params.semester ?? '';
   const type     = params.type ?? '';
   const sort     = params.sort ?? 'newest';
   const page     = Math.max(1, parseInt(params.page ?? '1', 10));
-
-  const from = 0;
-  const to   = page * PAGE_SIZE - 1;
   const trimmedQ = q.trim();
 
-  let matchedIds: string[] | null = null;
-  let useJsFallback = false;
-
-  if (trimmedQ) {
-    const { data: rpcIds, error: rpcErr } = await supabase.rpc('search_note_ids', {
-      p_query: trimmedQ,
-    });
-    if (!rpcErr && Array.isArray(rpcIds)) {
-      matchedIds = rpcIds.map((r: { id: string }) => r.id);
-      if (matchedIds.length === 0) {
-        return <EmptyState hasFilters />;
-      }
-    } else {
-      useJsFallback = true;
-    }
-  }
-
-  let query = supabase
-    .from('notes')
-    .select('*, profiles(id, name, avatar_url)')
-    .eq('is_hidden', false);
-
-  if (matchedIds) {
-    query = query.in('id', matchedIds);
-  }
-
-  if (branch)   query = query.eq('branch', branch);
-  if (semester) query = query.eq('semester', parseInt(semester, 10));
-  if (type)     query = query.eq('type', type);
-
-  if (sort === 'helpful') {
-    query = query.order('helpful_count', { ascending: false }).order('created_at', { ascending: false });
-  } else {
-    query = query.order('created_at', { ascending: false });
-  }
-
-  const { data, error } = useJsFallback
-    ? await query.limit(500)
-    : await query.range(from, to + 1); // fetch one extra to check if more exist
+  const { notes: displayNotes, hasMore, error } = await getCachedPublicNotes(
+    trimmedQ,
+    branch,
+    semester,
+    type,
+    sort,
+    page
+  );
 
   if (error) {
     return (
       <div className="col-span-full text-center py-10 text-red-500">
-        Error loading notes: {error.message}
+        Error loading notes: {error}
       </div>
     );
   }
 
-  const rawNotes = (data ?? []) as NoteWithProfile[];
-  const notes = useJsFallback
-    ? rawNotes.filter(note => matchesSearchQuery(note, trimmedQ))
-    : rawNotes;
-  const hasMore = notes.length > page * PAGE_SIZE;
-  const displayNotes = notes.slice(0, page * PAGE_SIZE);
-  const hasFilters = !!(q || branch || semester || type);
+  const hasFilters = !!(trimmedQ || branch || semester || type);
 
   if (displayNotes.length === 0) {
     return <EmptyState hasFilters={hasFilters} />;
@@ -144,10 +197,7 @@ async function NotesList({ searchParams }: HomePageProps) {
   );
 }
 
-export default async function HomePage({ searchParams }: HomePageProps) {
-  const params = await searchParams;
-  const authRequired = params && 'auth' in params;
-
+export default function HomePage({ searchParams }: HomePageProps) {
   return (
     <div className="min-h-screen">
       {/* Hero */}
@@ -164,7 +214,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               <span className="text-gradient">supercharged</span>
             </h1>
             <p className="text-lg text-gray-600 dark:text-gray-400">
-              Browse and download notes & question papers shared by students across all branches and semesters. Upload yours and help others ace their exams.
+              Browse and download notes &amp; question papers shared by students across all branches and semesters. Upload yours and help others ace their exams.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <div className="flex-1 max-w-md">
@@ -185,11 +235,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       </section>
 
       {/* Auth required toast area */}
-      {authRequired && (
-        <div className="bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 px-4 py-2 text-center text-sm text-amber-800 dark:text-amber-200">
-          Please sign in to access that page.
-        </div>
-      )}
+      <Suspense fallback={null}>
+        <AuthRequiredBanner searchParams={searchParams} />
+      </Suspense>
 
       {/* Main content */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
@@ -208,11 +256,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             <Suspense
               fallback={
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {Array.from({ length: 9 }).map((_, i) => <NoteCardSkeleton key={i} />)}
+                  {Array.from({ length: 6 }).map((_, i) => <NoteCardSkeleton key={i} />)}
                 </div>
               }
             >
-              <NotesList searchParams={Promise.resolve(params)} />
+              <NotesList searchParams={searchParams} />
             </Suspense>
           </div>
         </div>

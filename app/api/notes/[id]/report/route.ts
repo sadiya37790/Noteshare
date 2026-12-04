@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { REPORT_REASONS } from '@/lib/types';
 
@@ -37,5 +38,6 @@ export async function POST(
   }
 
   // DB trigger auto_hide_on_reports handles hiding at 3 reports
+  revalidateTag('notes', 'max');
   return NextResponse.json({ success: true });
 }

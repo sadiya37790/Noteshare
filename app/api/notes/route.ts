@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from '@/lib/types';
 
@@ -86,6 +87,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: insertErr.message }, { status: 500 });
     }
 
+    revalidateTag('notes', 'max');
+    revalidatePath('/');
     return NextResponse.json({ id }, { status: 201 });
   } catch (err) {
     console.error('/api/notes POST error:', err);

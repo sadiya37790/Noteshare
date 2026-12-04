@@ -1,13 +1,35 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const PROTECTED_PATHS = ['/notes/upload', '/profile'];
+
 export async function proxy(request: NextRequest) {
-  // Bail out gracefully if env vars are not configured yet
+  const isProtected = PROTECTED_PATHS.some(p =>
+    request.nextUrl.pathname.startsWith(p)
+  );
+
+  // Bail out immediately if env vars are not configured yet
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
   ) {
+    return NextResponse.next({ request });
+  }
+
+  // Fast path: if the visitor has no Supabase auth cookie, skip remote getUser()
+  // so public pages (like /) render without a cross-region auth round-trip.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some(c => c.name.startsWith('sb-') && c.name.includes('-auth-token'));
+
+  if (!hasAuthCookie) {
+    if (isProtected) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/';
+      url.searchParams.set('auth', 'required');
+      return NextResponse.redirect(url);
+    }
     return NextResponse.next({ request });
   }
 
@@ -34,14 +56,8 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // IMPORTANT: use getUser() — not getSession() — to validate JWT server-side
+  // Validate JWT and refresh session cookie when an auth cookie is present
   const { data: { user } } = await supabase.auth.getUser();
-
-  // Redirect unauthenticated users away from protected routes
-  const protectedPaths = ['/notes/upload', '/profile'];
-  const isProtected = protectedPaths.some(p =>
-    request.nextUrl.pathname.startsWith(p)
-  );
 
   if (!user && isProtected) {
     const url = request.nextUrl.clone();
@@ -55,6 +71,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|pdf)$).*)',
   ],
 };

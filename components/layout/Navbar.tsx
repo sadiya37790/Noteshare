@@ -21,11 +21,25 @@ export function Navbar() {
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }: { data: { user: SupabaseUser | null } }) => setUser(data.user));
+    let active = true;
+    supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
+      if (!active) return;
+      if (!data.session) {
+        setUser(null);
+        return;
+      }
+      setUser(data.session.user);
+      supabase.auth.getUser().then(({ data: userData }: { data: { user: SupabaseUser | null } }) => {
+        if (active) setUser(userData.user);
+      });
+    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_ev: AuthChangeEvent, session: Session | null) => {
       setUser(session?.user ?? null);
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

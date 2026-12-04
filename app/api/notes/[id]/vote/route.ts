@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 
 export async function POST(
@@ -25,10 +26,12 @@ export async function POST(
     // Toggle off — delete vote
     await supabase.from('votes').delete()
       .eq('user_id', user.id).eq('note_id', noteId);
+    revalidateTag('notes', 'max');
     return NextResponse.json({ voted: false });
   } else {
     // Toggle on — insert vote
     await supabase.from('votes').insert({ user_id: user.id, note_id: noteId });
+    revalidateTag('notes', 'max');
     return NextResponse.json({ voted: true });
   }
 }
